@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Erase Review</title>
+<meta name="description" content="Compare original and erased frames side by side, mark each one OK / needs fix / unsure, comment and draw on it. Runs in the browser; nothing is uploaded.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='6' width='13' height='20' rx='2' fill='%23ffcc00'/%3E%3Crect x='17' y='6' width='13' height='20' rx='2' fill='%234fc3f7'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="start" class="start">
+  <div class="card">
+    <h1><span class="o">Erase</span> <span class="e">Review</span></h1>
+    <p class="lead">Flip between the <b>original</b> and the <b>erased</b> version of each frame. Give every frame a
+      verdict, write a comment and draw on it. Everything runs in your browser: no image leaves your computer.</p>
+
+    <div class="pick" data-slot="orig">
+      <button type="button" class="pickbtn">Original frames folder…</button>
+      <span class="info">not chosen</span>
+    </div>
+    <div class="pick" data-slot="erased">
+      <button type="button" class="pickbtn">Erased frames folder…</button>
+      <span class="info">not chosen</span>
+    </div>
+    <div class="pick" data-slot="masks">
+      <button type="button" class="pickbtn">Masks folder (optional)…</button>
+      <span class="info">optional: shows the erase-mask outline (M)</span>
+      <button type="button" class="clearbtn" title="Don't use masks" hidden>×</button>
+    </div>
+
+    <div id="pairInfo" class="pairinfo"></div>
+    <button type="button" id="startBtn" class="primary" disabled>Start reviewing</button>
+    <div id="startMsg" class="msg"></div>
+
+    <details>
+      <summary>How frames are paired, and where the feedback goes</summary>
+      <ul>
+        <li>Each erased image is paired with the original at the same path inside its folder:
+          <code>erased/&lt;sub&gt;/&lt;name&gt;</code> ↔ <code>original/&lt;sub&gt;/&lt;name&gt;</code>. The extension may differ
+          (<code>.png</code> vs <code>.jpg</code>). If nothing pairs that way (folders picked at different levels), frames are
+          paired by file name when the name is unique.</li>
+        <li>Subfolders whose name starts with <code>_</code> or <code>.</code> are skipped, so an <code>_erased</code> folder
+          inside the originals is ignored.</li>
+        <li>Masks pair the same way. Any image works; white = erased area.</li>
+        <li id="saveNote"></li>
+        <li>The feedback is the same as the desktop tool's: <code>FEEDBACK.md</code> (summary, needs-fix first),
+          <code>feedback.json</code> (verdicts, comments, every drawing in frame pixels, md5 of the erased file you reviewed)
+          and <code>annotated/&lt;sub&gt;/&lt;name&gt;.jpg</code> (ORIGINAL | ERASED with your drawings) plus a
+          <code>_zoom.jpg</code> crop.</li>
+      </ul>
+    </details>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <aside id="left">
+    <label class="lbl">Folder<select id="subSel"></select></label>
+    <label class="lbl">Show<select id="filterSel">
+      <option>All frames</option><option>Not reviewed</option><option>With feedback</option>
+      <option>Needs fix</option><option>Unsure</option><option>OK</option>
+    </select></label>
+    <div id="list"></div>
+    <div id="counts"></div>
+  </aside>
+
+  <main id="center">
+    <div id="stage"><canvas id="cv"></canvas></div>
+    <div id="status"></div>
+  </main>
+
+  <aside id="right">
+    <fieldset>
+      <legend>View</legend>
+      <div class="row">
+        <label><input type="radio" name="view" value="erased" checked> Erased</label>
+        <label><input type="radio" name="view" value="original"> Original</label>
+        <label><input type="radio" name="view" value="split"> Side by side</label>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="maskChk"> Mask outline (M)</label>
+        <label><input type="checkbox" id="keepZoomChk"> Keep zoom</label>
+        <button type="button" id="fitBtn" class="small">Fit (F)</button>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Verdict <span class="dim">(keys 1 2 3, 0 = none)</span></legend>
+      <div id="verdicts" class="grid2"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Draw</legend>
+      <div id="tools" class="grid2"></div>
+      <div id="colors" class="colors"></div>
+      <div class="row">
+        <span>Width</span><input type="range" id="widthRange" min="1" max="12" value="3"><span id="widthVal">3</span>
+      </div>
+      <div class="row btns">
+        <button type="button" id="undoBtn">Undo</button>
+        <button type="button" id="redoBtn">Redo</button>
+        <button type="button" id="clearBtn">Clear</button>
+      </div>
+    </fieldset>
+
+    <fieldset class="grow">
+      <legend>Comment <span class="dim">(Esc = back to image)</span></legend>
+      <textarea id="comment" spellcheck="true"></textarea>
+    </fieldset>
+
+    <div class="saverow"><span id="saveLbl" class="ok">✓ saved</span></div>
+    <div id="where" class="hint"></div>
+    <div class="btns col">
+      <button type="button" id="zipBtn">Download feedback (.zip)</button>
+      <button type="button" id="fbFolderBtn">Save feedback to a folder…</button>
+      <button type="button" id="importBtn">Import a feedback.json…</button>
+      <input type="file" id="importInput" accept=".json,application/json" hidden>
+    </div>
+    <div class="hint keys">
+      ←/→ prev/next · Space flip · V view · M mask · F fit<br>
+      Wheel zoom · right-drag pan · Ctrl+Z / Ctrl+Y undo/redo<br>
+      P pen · B box · O ellipse · A arrow · T text · X erase · H pan
+    </div>
+  </aside>
+</div>
+
+<input type="file" id="dirInput" webkitdirectory multiple hidden>
+
+<script src="js/md5.js"></script>
+<script src="js/zip.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

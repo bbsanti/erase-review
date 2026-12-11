@@ -1,0 +1,79 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #1e1e1e; color: #e6e6e6;
+  font: 13px/1.4 "Segoe UI", system-ui, -apple-system, Arial, sans-serif; }
+[hidden] { display: none !important; }
+button { font: inherit; color: #e6e6e6; background: #3a3a3d; border: 1px solid #4a4a4e; border-radius: 4px;
+  padding: 5px 10px; cursor: pointer; }
+button:hover:not(:disabled) { background: #46464a; }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: #0e639c; border-color: #1177bb; font-weight: 600; padding: 9px 18px; }
+button.primary:hover:not(:disabled) { background: #1177bb; }
+button.small { padding: 2px 8px; }
+select, textarea { font: inherit; color: #e6e6e6; background: #333337; border: 1px solid #4a4a4e; border-radius: 4px; }
+code { background: #2d2d30; padding: 1px 4px; border-radius: 3px; font-size: 12px; }
+
+/* ---------- start screen */
+.start { min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 30px; }
+.card { width: min(720px, 100%); background: #252526; border: 1px solid #333; border-radius: 10px; padding: 28px 32px; }
+.card h1 { margin: 0 0 8px; font-size: 28px; }
+.card h1 .o { color: #ffcc00; } .card h1 .e { color: #4fc3f7; }
+.lead { color: #bdbdbd; margin: 0 0 22px; font-size: 14px; }
+.pick { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
+.pick .pickbtn { min-width: 230px; text-align: left; padding: 8px 12px; }
+.pick .info { color: #9d9d9d; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick .info.good { color: #8bd48b; } .pick .info.bad { color: #ff8a80; }
+.pick .clearbtn { padding: 2px 8px; }
+.pairinfo { margin: 16px 0 12px; min-height: 20px; color: #bdbdbd; }
+.pairinfo.good { color: #8bd48b; } .pairinfo.bad { color: #ff8a80; }
+.msg { margin-top: 12px; color: #ff8a80; white-space: pre-wrap; }
+details { margin-top: 22px; color: #bdbdbd; }
+details summary { cursor: pointer; color: #9cdcfe; }
+details li { margin: 6px 0; }
+
+/* ---------- review screen */
+#app { display: grid; grid-template-columns: 260px 1fr 320px; height: 100vh; }
+#left, #right { background: #252526; display: flex; flex-direction: column; min-height: 0; padding: 8px; gap: 6px; }
+#left { border-right: 1px solid #333; }
+#right { border-left: 1px solid #333; overflow-y: auto; }
+.lbl { display: flex; flex-direction: column; gap: 2px; color: #bdbdbd; }
+.lbl select { padding: 4px; }
+#list { flex: 1; min-height: 0; overflow-y: auto; background: #1b1b1c; border-radius: 4px; margin-top: 4px;
+  font: 12px/1.55 Consolas, "Cascadia Mono", Menlo, monospace; user-select: none; }
+#list .item { padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; color: #dcdcdc; }
+#list .item:hover { background: #2a2d2e; }
+#list .item.sel { background: #094771; color: #fff !important; }
+#list .item .mk { display: inline-block; width: 1.4em; }
+#counts { color: #bdbdbd; font-size: 12px; white-space: pre-line; }
+
+#center { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+#stage { flex: 1; position: relative; min-height: 0; background: #111; }
+#cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
+#status { background: #007acc; color: #fff; padding: 3px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#status.warn { background: #b5360b; }
+
+fieldset { border: 1px solid #3c3c3c; border-radius: 6px; margin: 0; padding: 6px 8px 8px; }
+fieldset.grow { flex: 1; display: flex; min-height: 140px; }
+legend { color: #bdbdbd; padding: 0 4px; }
+.dim { color: #8a8a8a; font-size: 11px; }
+.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 3px 0; }
+.row label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+.row #fitBtn { margin-left: auto; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.grid2 button { text-align: left; padding: 4px 8px; }
+.grid2 button .k { float: right; color: #9a9a9a; }
+#verdicts button { font-weight: 600; text-align: center; }
+#tools button.on { background: #0e639c; border-color: #1177bb; }
+#tools button.on .k { color: #cfe8ff; }
+.colors { display: flex; gap: 6px; margin: 8px 0 4px; }
+.colors button { width: 26px; height: 22px; padding: 0; border: 2px solid transparent; }
+.colors button.on { border-color: #fff; box-shadow: 0 0 0 1px #000 inset; }
+#widthRange { flex: 1; }
+.btns { display: flex; gap: 4px; }
+.btns button { flex: 1; }
+.btns.col { flex-direction: column; }
+textarea#comment { flex: 1; width: 100%; resize: none; padding: 6px; background: #1b1b1c; min-height: 120px; }
+.saverow { font-weight: 600; }
+#saveLbl.ok { color: #34c759; } #saveLbl.busy { color: #ff9f0a; } #saveLbl.err { color: #ff453a; }
+.hint { color: #9d9d9d; font-size: 11.5px; }
+.hint.keys { margin-top: 4px; }
+#where.local { color: #ffb74d; }
