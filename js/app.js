@@ -44,7 +44,7 @@
     frames: {}, viewKeys: [], idx: 0, itemEls: null,
     zoom: null, cx: 0.5, cy: 0.5,
     view: 'erased', mask: false, keepZoom: false,
-    diffMode: 'amount', gain: 4, under: false, prevView: 'erased',
+    diffMode: 'amount', gain: 2, under: false, prevView: 'erased',
     tool: 'pen', color: COLORS[0][1], width: 3,
     undo: {}, redo: {}, dirty: new Set(), saveTimer: null, pending: 0,
     shownKey: null, warn: '', panels: [], draft: null, drag: null,
