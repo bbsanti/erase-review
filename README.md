@@ -28,7 +28,9 @@ by file name instead, wherever a name is unique. Subfolders whose names start wi
 |---|---|
 | ← / → | previous / next frame (or click a frame in the list) |
 | Space | flip between original and erased |
-| V | cycle the view: erased → original → side by side |
+| V | cycle the view: erased → original → side by side → difference |
+| D | difference view on / off: how much each pixel changed (**Amount**), or where the erased frame got darker (blue) / brighter (red). A good erase lights up only the logo area. The status bar shows the % of pixels changed, the % identical, and the overall brightness shift. |
+| [ / ] | halve / double the difference gain (also a slider), to make small changes visible |
 | M | show the mask outline (green) |
 | F | fit the frame to the window. Tick **Keep zoom** to stay on the same spot while you step through frames. |
 | Mouse wheel | zoom at the cursor |

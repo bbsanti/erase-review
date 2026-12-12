@@ -77,12 +77,25 @@
         <label><input type="radio" name="view" value="erased" checked> Erased</label>
         <label><input type="radio" name="view" value="original"> Original</label>
         <label><input type="radio" name="view" value="split"> Side by side</label>
+        <label><input type="radio" name="view" value="diff"> Difference (D)</label>
       </div>
       <div class="row">
         <label><input type="checkbox" id="maskChk"> Mask outline (M)</label>
         <label><input type="checkbox" id="keepZoomChk"> Keep zoom</label>
         <button type="button" id="fitBtn" class="small">Fit (F)</button>
       </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Difference <span class="dim">([ ] = gain)</span></legend>
+      <div class="row">
+        <label><input type="radio" name="dmode" value="amount" checked> Amount</label>
+        <label><input type="radio" name="dmode" value="signed"> Darker / brighter</label>
+      </div>
+      <div class="row">
+        <span>Gain ×</span><input type="range" id="gainRange" min="1" max="64" value="4"><span id="gainVal">4</span>
+      </div>
+      <div class="row"><label><input type="checkbox" id="underChk"> Image underneath</label></div>
     </fieldset>
 
     <fieldset>
@@ -118,7 +131,7 @@
       <input type="file" id="importInput" accept=".json,application/json" hidden>
     </div>
     <div class="hint keys">
-      ←/→ prev/next · Space flip · V view · M mask · F fit<br>
+      ←/→ prev/next · Space flip · V view · D difference · [ ] gain · M mask · F fit<br>
       Wheel zoom · right-drag pan · Ctrl+Z / Ctrl+Y undo/redo<br>
       P pen · B box · O ellipse · A arrow · T text · X erase · H pan
     </div>

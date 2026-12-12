@@ -44,6 +44,7 @@
     frames: {}, viewKeys: [], idx: 0, itemEls: null,
     zoom: null, cx: 0.5, cy: 0.5,
     view: 'erased', mask: false, keepZoom: false,
+    diffMode: 'amount', gain: 4, under: false, prevView: 'erased',
     tool: 'pen', color: COLORS[0][1], width: 3,
     undo: {}, redo: {}, dirty: new Set(), saveTimer: null, pending: 0,
     shownKey: null, warn: '', panels: [], draft: null, drag: null,
@@ -346,6 +347,67 @@
     return c;
   }
 
+  // ================================================================ difference view
+  // Full-resolution difference of ERASED vs ORIGINAL, computed once per frame and kept with the cached images.
+  function diffData(v) {
+    if (v.diff) return v.diff;
+    const { w, h } = v, n = w * h;
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(v.o, 0, 0, w, h); const od = x.getImageData(0, 0, w, h).data;
+    x.clearRect(0, 0, w, h); x.drawImage(v.e, 0, 0); const ed = x.getImageData(0, 0, w, h).data;
+    const d = new Uint8Array(n), s = new Int16Array(n), le = new Uint8Array(n), hist = new Uint32Array(511);
+    let changed = 0, ident = 0;
+    for (let i = 0, j = 0; i < n; i++, j += 4) {
+      const dr = Math.abs(ed[j] - od[j]), dg = Math.abs(ed[j + 1] - od[j + 1]), db = Math.abs(ed[j + 2] - od[j + 2]);
+      const m = dr > dg ? (dr > db ? dr : db) : (dg > db ? dg : db);
+      d[i] = m;
+      const ly = (ed[j] * 299 + ed[j + 1] * 587 + ed[j + 2] * 114) / 1000 | 0;
+      const lo = (od[j] * 299 + od[j + 1] * 587 + od[j + 2] * 114) / 1000 | 0;
+      s[i] = ly - lo; le[i] = ly; hist[ly - lo + 255]++;
+      if (m > 12) changed++; else if (m <= 1) ident++;
+    }
+    let acc = 0, med = 0;                         // median brightness change = global colour shift
+    for (let k = 0; k < 511; k++) { acc += hist[k]; if (acc >= n / 2) { med = k - 255; break; } }
+    v.diff = { d, s, le, changed: 100 * changed / n, identical: 100 * ident / n, tone: med, canvas: null, sig: '' };
+    return v.diff;
+  }
+
+  function diffCanvas(v) {
+    const D = diffData(v), sig = `${S.diffMode}|${S.gain}|${S.under}`;
+    if (D.canvas && D.sig === sig) return D.canvas;
+    const { w, h } = v, n = w * h, g = S.gain, under = S.under;
+    const c = D.canvas || document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d');
+    const id = x.createImageData(w, h), px = id.data;
+    if (S.diffMode === 'amount') {
+      const stops = [[0, 0, 0], [110, 30, 150], [235, 95, 35], [255, 240, 90], [255, 255, 255]];
+      const lut = new Float32Array(256 * 4);
+      for (let k = 0; k < 256; k++) {
+        const t = Math.min(1, k * g / 255), xx = t * (stops.length - 1), i = Math.min(stops.length - 2, xx | 0), f = xx - i;
+        for (let ch = 0; ch < 3; ch++) lut[4 * k + ch] = stops[i][ch] * (1 - f) + stops[i + 1][ch] * f;
+        lut[4 * k + 3] = Math.min(1, t * 3);
+      }
+      for (let i = 0, j = 0; i < n; i++, j += 4) {
+        const k = 4 * D.d[i], a = lut[k + 3], b = under ? D.le[i] * 0.35 * (1 - a) : 0, m = under ? a : 1;
+        px[j] = b + lut[k] * m; px[j + 1] = b + lut[k + 1] * m; px[j + 2] = b + lut[k + 2] * m; px[j + 3] = 255;
+      }
+    } else {
+      for (let i = 0, j = 0; i < n; i++, j += 4) {
+        const sv = D.s[i] * g / 255, t = Math.min(1, Math.abs(sv)), a = Math.min(1, 2 * t);
+        const col = sv < 0 ? [50, 140, 255] : [255, 70, 50];
+        if (under) {
+          const b = D.le[i] * 0.35 * (1 - a);
+          px[j] = b + col[0] * a; px[j + 1] = b + col[1] * a; px[j + 2] = b + col[2] * a;
+        } else { px[j] = col[0] * t; px[j + 1] = col[1] * t; px[j + 2] = col[2] * t; }
+        px[j + 3] = 255;
+      }
+    }
+    x.putImageData(id, 0, 0);
+    D.canvas = c; D.sig = sig;
+    return c;
+  }
+
   function render() {
     const cv = $('cv'), ctx = cv.getContext('2d');
     ctx.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
@@ -379,7 +441,7 @@
       ctx.save();
       ctx.beginPath(); ctx.rect(px0, 0, pw, ch); ctx.clip();
       ctx.imageSmoothingEnabled = z < 2; ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(kinds[i] === 'original' ? o : e, ox, oy, w * z, h * z);
+      ctx.drawImage(kinds[i] === 'original' ? o : kinds[i] === 'diff' ? diffCanvas(v) : e, ox, oy, w * z, h * z);
       if (S.mask && m) {
         if (!edge) {
           ex0 = clamp((px0 - ox) / z, 0, w); ey0 = clamp(-oy / z, 0, h);
@@ -392,17 +454,24 @@
       drawShapes(ctx, shapes, (fx, fy) => [ox + fx * z, oy + fy * z], wd => wd, 15);
       ctx.restore();
       S.panels.push({ ox, oy, z, w, h });
-      const label = kinds[i] === 'original' ? 'ORIGINAL' : 'ERASED';
+      const label = kinds[i] === 'original' ? 'ORIGINAL' : kinds[i] === 'erased' ? 'ERASED'
+        : S.diffMode === 'amount' ? `DIFFERENCE  ×${S.gain}` : `DARKER (blue) / BRIGHTER (red)  ×${S.gain}`;
       ctx.font = `bold 15px ${FONT}`; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
       const tw = ctx.measureText(label).width;
       ctx.fillStyle = '#000'; ctx.fillRect(px0 + 6, 9, tw + 12, 24);
-      ctx.fillStyle = kinds[i] === 'original' ? '#ffcc00' : '#4fc3f7'; ctx.fillText(label, px0 + 12, 13);
+      ctx.fillStyle = { original: '#ffcc00', erased: '#4fc3f7' }[kinds[i]] || '#ff8a65'; ctx.fillText(label, px0 + 12, 13);
     }
     if (n === 2) { ctx.fillStyle = '#3c3c3c'; ctx.fillRect(pw, 0, gap, ch); }
     const st = ent.status || '';
     const ztxt = S.zoom == null ? 'fit' : `${Math.round(S.zoom * 100)}%`;
+    let dtxt = '';
+    if (kinds[0] === 'diff') {
+      const D = diffData(v);
+      dtxt = `   |  changed ${D.changed.toFixed(1)}%   identical ${D.identical.toFixed(1)}%   ` +
+             `overall brightness shift ${D.tone >= 0 ? '+' : ''}${D.tone}`;
+    }
     setStatus(`${S.idx + 1}/${S.viewKeys.length}   ${key}   view: ${n === 1 ? kinds[0] : 'side by side'}` +
-              `   zoom ${ztxt}   verdict: ${VLABEL[st] ?? st}   drawings: ${(ent.shapes || []).length}` +
+              `   zoom ${ztxt}   verdict: ${VLABEL[st] ?? st}   drawings: ${(ent.shapes || []).length}${dtxt}` +
               `${S.mask && !m ? '   mask: none' : ''}${S.warn}`, !!S.warn);
   }
 
@@ -519,7 +588,19 @@
     requestRender();
   }
   const flip = () => setView(S.view === 'erased' ? 'original' : 'erased');
-  const cycleView = () => { const o = ['erased', 'original', 'split']; setView(o[(o.indexOf(S.view) + 1) % 3]); };
+  const cycleView = () => { const o = ['erased', 'original', 'split', 'diff']; setView(o[(o.indexOf(S.view) + 1) % o.length]); };
+  function toggleDiff() {
+    if (S.view === 'diff') setView(S.prevView || 'erased');
+    else { S.prevView = S.view; setView('diff'); }
+  }
+  function diffChanged() {                     // changing a difference setting shows the difference
+    if (S.view !== 'diff') { S.prevView = S.view; setView('diff'); } else requestRender();
+  }
+  function setGain(g) {
+    S.gain = clamp(Math.round(g), 1, 64);
+    $('gainRange').value = S.gain; $('gainVal').textContent = S.gain;
+    diffChanged();
+  }
   const toggleMask = () => { S.mask = !S.mask; $('maskChk').checked = S.mask; requestRender(); };
   const fit = () => { S.zoom = null; S.cx = S.cy = 0.5; requestRender(); };
 
@@ -1199,7 +1280,8 @@
 
   const KEYS = {
     ArrowLeft: () => step(-1), ArrowRight: () => step(1), PageUp: () => step(-1), PageDown: () => step(1),
-    ' ': flip, v: cycleView, m: toggleMask, f: fit,
+    ' ': flip, v: cycleView, m: toggleMask, f: fit, d: toggleDiff,
+    '[': () => setGain(S.gain / 2), ']': () => setGain(S.gain * 2),
     1: () => setVerdict('ok'), 2: () => setVerdict('fix'), 3: () => setVerdict('unsure'), 0: () => setVerdict(''),
     p: () => setTool('pen'), b: () => setTool('box'), o: () => setTool('ellipse'), a: () => setTool('arrow'),
     t: () => setTool('text'), x: () => setTool('eraser'), h: () => setTool('pan'),
@@ -1235,6 +1317,11 @@
     });
     for (const r of document.querySelectorAll('input[name=view]')) r.addEventListener('change', () => setView(r.value));
     $('maskChk').addEventListener('change', () => { S.mask = $('maskChk').checked; requestRender(); });
+    for (const r of document.querySelectorAll('input[name=dmode]')) {
+      r.addEventListener('change', () => { S.diffMode = r.value; diffChanged(); });
+    }
+    $('gainRange').addEventListener('input', () => setGain(+$('gainRange').value));
+    $('underChk').addEventListener('change', () => { S.under = $('underChk').checked; diffChanged(); });
     $('keepZoomChk').addEventListener('change', () => { S.keepZoom = $('keepZoomChk').checked; });
     $('fitBtn').addEventListener('click', fit);
     $('widthRange').addEventListener('input', () => { S.width = +$('widthRange').value; $('widthVal').textContent = S.width; });
